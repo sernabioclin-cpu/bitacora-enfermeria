@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Bitácora de Enfermería</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f5f7fa; --card:#fff; --tx:#1f2937; --mut:#6b7280; --line:#d9e0e8;
+    --pri:#1d5fa8; --pri-l:#e8eef5; --ok:#1e7d45; --ok-l:#e6f4ec;
+    --warn:#a15c00; --warn-l:#fff4e0; --bad:#b42318; --bad-l:#fdecea;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+  header .t{flex:1;min-width:0}
+  header .p{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header .u{font-size:13px;color:var(--mut)}
+  .chip{font-size:12px;padding:4px 8px;border-radius:99px;background:var(--ok-l);color:var(--ok);white-space:nowrap;border:0}
+  .chip.pend{background:var(--warn-l);color:var(--warn)}
+  main{padding:12px 12px 96px;max-width:760px;margin:0 auto}
+  nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+  nav button[hidden]{display:none}
+  nav button{border:0;background:none;padding:8px 2px 10px;font-size:11px;color:var(--mut)}
+  nav button b{display:block;font-size:20px;line-height:1.2}
+  nav button.on{color:var(--pri);font-weight:700}
+  section{display:none} section.on{display:block}
+  h2{font-size:18px;margin:6px 0 10px}
+  h3{font-size:15px;margin:16px 0 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+  label .req{color:var(--bad)}
+  input,select,textarea{width:100%;font:inherit;padding:11px 10px;border:1px solid #c4ccd6;border-radius:9px;background:#fff;color:var(--tx)}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--pri);border-color:var(--pri)}
+  textarea{min-height:80px;resize:vertical}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .unit{position:relative} .unit input{padding-right:58px}
+  .unit span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--mut);pointer-events:none}
+  .btn{display:block;width:100%;border:0;border-radius:10px;padding:14px;font:inherit;font-weight:700;background:var(--pri);color:#fff;margin-top:14px}
+  .btn.sec{background:var(--pri-l);color:var(--pri)}
+  .btn.bad{background:var(--bad);color:#fff}
+  .btn.sm{display:inline-block;width:auto;padding:8px 12px;font-size:14px;margin:0}
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--pri-l);padding:4px;border-radius:10px}
+  .seg button{border:0;border-radius:8px;padding:10px;font:inherit;background:transparent;color:var(--pri)}
+  .seg button.on{background:#fff;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .quick button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:14px}
+  .hint{font-size:13px;color:var(--mut);margin-top:4px}
+  .pam{font-size:14px;margin-top:6px;color:var(--mut)}
+  .alert{border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--bad-l);color:var(--bad);border:1px solid #f4c7c3}
+  .alert ul{margin:6px 0 0;padding-left:18px}
+  .alert.warn{background:var(--warn-l);color:var(--warn);border-color:#f3dbb0}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .vit{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px}
+  .vit .k{font-size:12px;color:var(--mut)} .vit .v{font-size:20px;font-weight:700} .vit .h{font-size:11px;color:var(--mut)}
+  .vit.bad{border-color:#f4c7c3;background:var(--bad-l)} .vit.bad .v{color:var(--bad)}
+  .bal{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}
+  .bal div{background:var(--pri-l);border-radius:10px;padding:8px} .bal b{display:block;font-size:20px}
+  .list .it{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+  .list .it:last-child{border-bottom:0}
+  .list .ic{font-size:20px;width:26px;text-align:center}
+  .list .bd{flex:1;min-width:0} .list .sm{font-size:12px;color:var(--mut)}
+  .list .x{border:0;background:none;color:var(--mut);font-size:13px;text-decoration:underline}
+  .pendtag{font-size:11px;background:var(--warn-l);color:var(--warn);padding:1px 6px;border-radius:99px;margin-left:4px}
+  .chartbox{position:relative;height:260px}
+  .calls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .calls a{display:block;text-align:center;text-decoration:none;padding:12px;border-radius:10px;font-weight:700}
+  .calls .med{background:var(--pri-l);color:var(--pri)} .calls .e911{background:var(--bad);color:#fff}
+  dialog{border:0;border-radius:14px;padding:16px;width:min(94vw,520px);max-height:90vh}
+  dialog::backdrop{background:rgba(15,23,42,.45)}
+  .center{max-width:420px;margin:8vh auto;padding:0 16px}
+  .err{color:var(--bad);font-size:14px;margin-top:8px;min-height:1em}
+  /* Reporte: encabezados claros para ahorrar tinta */
+  table.rep{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:8px}
+  table.rep th{background:#eef2f6;color:#1f2937;text-align:left;font-weight:700;border:1px solid #c9d2dc;padding:5px}
+  table.rep td{border:1px solid #c9d2dc;padding:5px;vertical-align:top}
+  table.rep td.n{text-align:right}
+  table.rep tr.al td{color:var(--bad);font-weight:700}
+  #rep-out{overflow-x:auto}
+  .rephead{border-bottom:2px solid #c9d2dc;padding-bottom:6px;margin-bottom:10px}
+  .firmas{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:40px}
+  .firmas div{border-top:1px solid #333;padding-top:4px;text-align:center;font-size:13px}
+  @media print{
+    @page{size:letter;margin:12mm}
+    body{background:#fff;font-size:12px}
+    header,nav,.no-print{display:none!important}
+    main{padding:0;max-width:none}
+    .card{border:0;padding:0}
+    section{display:none!important} section#t-rep{display:block!important}
+    [hidden]{display:none!important}
+    .chartbox{height:220px}
+  }
+</style>
+</head>
+<body>
+
+<!-- Pantalla de configuración inicial -->
+<div id="v-setup" class="center" hidden>
+  <div class="card">
+    <h2>Configuración inicial</h2>
+    <p class="hint">Pega la URL de la aplicación web de Apps Script (termina en <b>/exec</b>). Solo se pide una vez por teléfono.</p>
+    <label>URL del servidor</label>
+    <input id="in-url" type="url" placeholder="https://script.google.com/macros/s/…/exec">
+    <button class="btn" onclick="guardarURL()">Guardar</button>
+    <div class="err" id="err-setup"></div>
+  </div>
+</div>
+
+<!-- Inicio de sesión -->
+<div id="v-login" class="center" hidden>
+  <div class="card">
+    <h2>Bitácora de Enfermería</h2>
+    <div class="hint" id="login-pac"></div>
+    <label>Enfermera(o)</label>
+    <select id="in-user"><option value="">Cargando…</option></select>
+    <label>PIN</label>
+    <input id="in-pin" type="password" inputmode="numeric" autocomplete="current-password">
+    <button class="btn" onclick="entrar()">Entrar</button>
+    <div class="err" id="err-login"></div>
+    <button class="btn sec" onclick="cambiarURL()">Cambiar servidor</button>
+  </div>
+</div>
+
+<!-- Aplicación -->
+<div id="v-app" hidden>
+  <header>
+    <div class="t">
+      <div class="p" id="h-pac">Paciente</div>
+      <div class="u" id="h-user"></div>
+    </div>
+    <button class="chip" id="h-sync" onclick="flush(true)">✓ Sincronizado</button>
+    <button class="btn sm sec" onclick="menu()">☰</button>
+  </header>
+
+  <main>
+    <!-- RESUMEN -->
+    <section id="t-res" class="on">
+      <div id="res-alertas"></div>
+      <div class="card">
+        <h3 style="margin-top:0">Últimos signos vitales</h3>
+        <div class="grid" id="res-vit"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Balance de líquidos</h3>
+        <div class="hint" id="res-per"></div>
+        <div class="bal" style="margin-top:8px">
+          <div>Ingresos<b id="res-ing">0</b>ml</div>
+          <div>Egresos<b id="res-egr">0</b>ml</div>
+          <div>Balance<b id="res-bal">0</b>ml</div>
+        </div>
+        <div class="hint" id="res-diu" style="margin-top:8px"></div>
+        <div class="hint" id="res-evac"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Tendencia 72 h: presión y diuresis</h3>
+        <div class="chartbox"><canvas id="ch-res"></canvas></div>
+      </div>
+      <div id="res-calls"></div>
+      <div class="card" style="margin-top:12px">
+        <h3 style="margin-top:0">Registros de este periodo</h3>
+        <div class="list" id="res-list"></div>
+      </div>
+    </section>
+
+    <!-- SIGNOS -->
+    <section id="t-sig">
+      <h2>Signos vitales</h2>
+      <form class="card" id="f-sig" onsubmit="return guardarSignos(event)">
+        <label>Fecha y hora de la toma <span class="req">*</span></label>
+        <input type="datetime-local" name="fecha_hora" required>
+        <div class="row">
+          <div><label>T/A sistólica <span class="req">*</span></label><div class="unit"><input name="tas" type="number" inputmode="numeric" min="40" max="260" required oninput="calcPAM()"><span>mmHg</span></div></div>
+          <div><label>T/A diastólica <span class="req">*</span></label><div class="unit"><input name="tad" type="number" inputmode="numeric" min="20" max="160" required oninput="calcPAM()"><span>mmHg</span></div></div>
+        </div>
+        <div class="pam" id="pam-out">PAM: —</div>
+        <div class="row">
+          <div><label>Frecuencia cardiaca <span class="req">*</span></label><div class="unit"><input name="fc" type="number" inputmode="numeric" min="20" max="220" required><span>lpm</span></div></div>
+          <div><label>Frecuencia respiratoria <span class="req">*</span></label><div class="unit"><input name="fr" type="number" inputmode="numeric" min="4" max="60" required><span>rpm</span></div></div>
+        </div>
+        <div class="row">
+          <div><label>Temperatura <span class="req">*</span></label><div class="unit"><input name="temp" type="number" inputmode="decimal" step="0.1" min="32" max="43" required><span>°C</span></div></div>
+          <div><label>SpO₂ <span class="req">*</span></label><div class="unit"><input name="spo2" type="number" inputmode="numeric" min="40" max="100" required><span>%</span></div></div>
+        </div>
+        <div class="row">
+          <div><label>Glucemia capilar</label><div class="unit"><input name="glucemia" type="number" inputmode="numeric" min="20" max="600"><span>mg/dL</span></div></div>
+          <div><label>Dolor (0–10)</label><input name="dolor" type="number" inputmode="numeric" min="0" max="10"></div>
+        </div>
+        <label>Estado de conciencia <span class="req">*</span></label>
+        <select name="conciencia" required>
+          <option value="">Selecciona…</option>
+          <option>Alerta</option><option>Responde a la voz</option><option>Responde solo al dolor</option><option>No responde</option><option>Confusa / desorientada</option>
+        </select>
+        <button class="btn" type="submit">Guardar signos</button>
+      </form>
+    </section>
+
+    <!-- LÍQUIDOS -->
+    <section id="t-liq">
+      <h2>Ingresos y egresos</h2>
+      <form class="card" id="f-liq" onsubmit="return guardarLiquido(event)">
+        <div class="seg"><button type="button" id="seg-ing" class="on" onclick="setTipo('Ingreso')">⬇ Ingreso</button><button type="button" id="seg-egr" onclick="setTipo('Egreso')">⬆ Egreso</button></div>
+        <label>Fecha y hora <span class="req">*</span></label>
+        <input type="datetime-local" name="fecha_hora" required>
+        <label>Tipo <span class="req">*</span></label>
+        <select name="categoria" id="liq-cat" required onchange="ajustaLiq()"></select>
+        <div id="liq-desc-box">
+          <label id="liq-desc-lab">Descripción</label>
+          <input name="descripcion" id="liq-desc" placeholder="">
+        </div>
+        <label>Volumen <span class="req" id="liq-req">*</span></label>
+        <div class="unit"><input name="ml" id="liq-ml" type="number" inputmode="numeric" min="1" max="5000"><span>ml</span></div>
+        <div class="quick" id="liq-quick"></div>
+        <div class="hint" id="liq-hint"></div>
+        <div id="evac-box" hidden>
+          <label>Consistencia (escala de Bristol) <span class="req">*</span></label>
+          <select name="bristol" id="liq-bristol">
+            <option value="">Selecciona…</option>
+            <option value="1">1 · Bolitas duras separadas</option>
+            <option value="2">2 · Forma de salchicha, grumosa</option>
+            <option value="3">3 · Salchicha con grietas</option>
+            <option value="4">4 · Salchicha lisa y blanda</option>
+            <option value="5">5 · Trozos blandos, bordes definidos</option>
+            <option value="6">6 · Pastosa, bordes irregulares</option>
+            <option value="7">7 · Líquida, sin trozos</option>
+          </select>
+          <label>¿Sangre? <span class="req">*</span></label>
+          <select name="sangre" id="liq-sangre">
+            <option value="">Selecciona…</option>
+            <option>No</option><option>Rastros de sangre</option><option>Sangre roja (hematoquecia)</option><option>Negra, alquitranada (melena)</option>
+          </select>
+        </div>
+        <label>Características / observaciones</label>
+        <input name="caracteristicas" list="dl-car" placeholder="Color, olor, aspecto…">
+        <datalist id="dl-car"><option>Amarilla clara</option><option>Concentrada</option><option>Hematúrica</option><option>Turbia</option><option>Con coágulos</option><option>Contenido alimentario</option><option>En posos de café</option></datalist>
+        <button class="btn" type="submit">Guardar</button>
+      </form>
+    </section>
+
+    <!-- MEDICAMENTOS -->
+    <section id="t-med">
+      <h2>Medicamentos administrados</h2>
+      <form class="card" id="f-med" onsubmit="return guardarMed(event)">
+        <label>Fecha y hora de administración <span class="req">*</span></label>
+        <input type="datetime-local" name="fecha_hora" required>
+        <label>Medicamento <span class="req">*</span></label>
+        <input name="medicamento" list="dl-med" required autocomplete="off">
+        <datalist id="dl-med"></datalist>
+        <div class="row">
+          <div><label>Dosis <span class="req">*</span></label><input name="dosis" type="number" inputmode="decimal" step="any" min="0" required></div>
+          <div><label>Unidad <span class="req">*</span></label>
+            <select name="unidad" required><option value="">…</option><option>mg</option><option>g</option><option>mcg</option><option>UI</option><option>ml</option><option>tableta(s)</option><option>gotas</option><option>ampolleta(s)</option></select></div>
+        </div>
+        <label>Vía <span class="req">*</span></label>
+        <select name="via" required><option value="">Selecciona…</option><option>Oral</option><option>Por sonda</option><option>Intravenosa</option><option>Intramuscular</option><option>Subcutánea</option><option>Rectal</option><option>Sublingual</option><option>Tópica</option><option>Inhalada</option></select>
+        <label>Indicado por (médico) <span class="req">*</span></label>
+        <input name="indicado_por" required>
+        <button class="btn" type="submit">Registrar administración</button>
+      </form>
+    </section>
+
+    <!-- NOTAS -->
+    <section id="t-not">
+      <h2>Notas de enfermería</h2>
+      <form class="card" id="f-not" onsubmit="return guardarNota(event)">
+        <label>Fecha y hora <span class="req">*</span></label>
+        <input type="datetime-local" name="fecha_hora" required>
+        <label>Tipo <span class="req">*</span></label>
+        <select name="tipo" required><option>Evolución</option><option>Comunicación con médico</option><option>Incidente</option><option>Cuidados (baño, cambio de posición, curación)</option><option>Alimentación</option><option>Entrega de turno</option></select>
+        <label>Nota <span class="req">*</span></label>
+        <textarea name="texto" required minlength="5" placeholder="Qué observaste, qué hiciste, a quién avisaste y qué indicó."></textarea>
+        <button class="btn" type="submit">Guardar nota</button>
+      </form>
+    </section>
+
+    <!-- REPORTE -->
+    <section id="t-rep">
+      <div class="seg no-print" style="margin-bottom:12px"><button type="button" id="seg-ten" class="on" onclick="setHist('ten')">📈 Tendencias</button><button type="button" id="seg-r24" onclick="setHist('rep')">🖨️ Reporte 24 h</button></div>
+      <div id="hist-ten">
+        <div class="card no-print">
+          <h2 style="margin-top:0">Tendencias</h2>
+          <div class="row">
+            <div><label>Desde</label><input type="date" id="ten-desde"></div>
+            <div><label>Hasta</label><input type="date" id="ten-hasta"></div>
+          </div>
+          <div class="quick"><button type="button" onclick="rangoTen(3)">3 días</button><button type="button" onclick="rangoTen(7)">7 días</button><button type="button" onclick="rangoTen(14)">14 días</button><button type="button" onclick="rangoTen(30)">30 días</button></div>
+          <div class="row"><button class="btn sec" onclick="generarTendencias()">Ver</button><button class="btn" onclick="window.print()">Imprimir / PDF</button></div>
+        </div>
+        <div id="ten-out"></div>
+      </div>
+      <div id="hist-rep" hidden>
+      <div class="card no-print">
+        <h2 style="margin-top:0">Reporte de 24 h</h2>
+        <label>Periodo que inicia el día</label>
+        <input type="date" id="rep-fecha">
+        <div class="hint" id="rep-hint"></div>
+        <div class="row">
+          <button class="btn sec" onclick="generarReporte()">Generar</button>
+          <button class="btn" onclick="window.print()">Imprimir / PDF</button>
+        </div>
+      </div>
+      <div class="card" id="rep-out"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button data-t="t-res" class="on"><b>🏠</b>Resumen</button>
+    <button data-t="t-sig"><b>❤️</b>Signos</button>
+    <button data-t="t-liq"><b>💧</b>Líquidos</button>
+    <button data-t="t-med"><b>💊</b>Medic.</button>
+    <button data-t="t-not"><b>📝</b>Notas</button>
+    <button data-t="t-rep"><b>📈</b>Historial</button>
+  </nav>
+</div>
+
+<dialog id="dlg"><div id="dlg-body"></div></dialog>
+
+<script>
+/* ================== Estado ================== */
+const LS = k => 'bitenf_' + k;
+const TABLAS = ['Signos', 'Liquidos', 'Medicamentos', 'Notas'];
+let URL_API = localStorage.getItem(LS('url')) || '';
+let SES = jget('ses', null);
+let CFG = jget('cfg', {});
+let QUEUE = jget('queue', []);
+let DATOS = jget('datos', { Signos: [], Liquidos: [], Medicamentos: [], Notas: [] });
+let TIPO_LIQ = 'Ingreso';
+let chRes = null, chRep = null, flushing = false;
+
+function jget(k, d) { try { return JSON.parse(localStorage.getItem(LS(k))) ?? d; } catch (e) { return d; } }
+function jset(k, v) { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch (e) {} }
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+
+/* ================== Fechas ================== */
+const pad = n => String(n).padStart(2, '0');
+const fmtLocal = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function parseLocal(s) { const [a, b = '00:00'] = String(s).split('T'); const [y, m, d] = a.split('-').map(Number); const [h, mi] = b.split(':').map(Number); return new Date(y, m - 1, d, h, mi); }
+const hora = s => String(s).slice(11, 16);
+const fCorta = s => { const d = parseLocal(s); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${hora(s)}`; };
+const horasDesde = s => (Date.now() - parseLocal(s).getTime()) / 3.6e6;
+function corte() { const [h, m] = String(CFG.hora_corte || '07:00').split(':').map(Number); return { h: h || 0, m: m || 0 }; }
+function periodoActual() { const c = corte(), now = new Date(), s = new Date(now); s.setHours(c.h, c.m, 0, 0); if (now < s) s.setDate(s.getDate() - 1); const e = new Date(s); e.setDate(e.getDate() + 1); return { ini: s, fin: e }; }
+function periodoDia(str) { const [y, m, d] = str.split('-').map(Number); const c = corte(); const s = new Date(y, m - 1, d, c.h, c.m); const e = new Date(s); e.setDate(e.getDate() + 1); return { ini: s, fin: e }; }
+const enPeriodo = (r, p) => { const t = parseLocal(r.fecha_hora); return t >= p.ini && t < p.fin; };
+
+/* ================== API ================== */
+async function api(action, extra = {}) {
+  const body = Object.assign({ action, usuario: SES?.usuario, pin: SES?.pin }, extra);
+  const r = await fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Error del servidor');
+  return j;
+}
+
+/* ================== Arranque ================== */
+function vista(id) { ['v-setup', 'v-login', 'v-app'].forEach(v => $('#' + v).hidden = v !== id); }
+function iniciar() {
+  if (!URL_API) return vista('v-setup');
+  if (!SES) return mostrarLogin();
+  abrirApp();
+}
+function guardarURL() {
+  const u = $('#in-url').value.trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u)) { $('#err-setup').textContent = 'La URL debe iniciar con https://script.google.com/macros/s/ y terminar en /exec'; return; }
+  URL_API = u; localStorage.setItem(LS('url'), u); mostrarLogin();
+}
+function cambiarURL() { $('#in-url').value = URL_API; vista('v-setup'); }
+async function mostrarLogin() {
+  vista('v-login'); $('#err-login').textContent = '';
+  try {
+    const j = await api('usuarios');
+    $('#in-user').innerHTML = '<option value="">Selecciona tu nombre…</option>' + j.usuarios.map(u => `<option>${esc(u)}</option>`).join('');
+    $('#login-pac').textContent = j.paciente ? 'Paciente: ' + j.paciente : '';
+  } catch (e) { $('#err-login').textContent = 'No se pudo conectar: ' + e.message; }
+}
+async function entrar() {
+  const usuario = $('#in-user').value, pin = $('#in-pin').value;
+  if (!usuario || !pin) { $('#err-login').textContent = 'Selecciona tu nombre y escribe tu PIN'; return; }
+  try {
+    SES = { usuario, pin };
+    const j = await api('login');
+    SES.rol = j.rol || 'enfermera';
+    CFG = j.config; jset('cfg', CFG); jset('ses', SES); $('#in-pin').value = '';
+    abrirApp();
+  } catch (e) { SES = null; $('#err-login').textContent = e.message; }
+}
+function salir() {
+  if (QUEUE.length && !confirm(`Hay ${QUEUE.length} registro(s) sin enviar. Si sales en este teléfono se conservarán, pero no se enviarán hasta que alguien vuelva a entrar. ¿Salir?`)) return;
+  SES = null; localStorage.removeItem(LS('ses')); cerrarDlg(); mostrarLogin();
+}
+function abrirApp() {
+  vista('v-app');
+  $('#h-pac').textContent = CFG.paciente || 'Paciente';
+  const ro = esConsulta();
+  $('#h-user').textContent = (ro ? '' : 'Enf. ') + SES.usuario + (ro ? ' · solo consulta' : '');
+  ['t-sig', 't-liq', 't-med', 't-not'].forEach(t => document.querySelector(`nav button[data-t="${t}"]`).hidden = ro);
+  $('#dl-med').innerHTML = String(CFG.medicamentos_frecuentes || '').split(',').filter(Boolean).map(m => `<option>${esc(m.trim())}</option>`).join('');
+  setTipo('Ingreso');
+  ponerAhora();
+  const p = periodoActual(); $('#rep-fecha').value = fmtLocal(p.ini).slice(0, 10);
+  rangoTen(7, true);
+  render();
+  flush().then(cargar);
+}
+function ponerAhora() { document.querySelectorAll('input[type=datetime-local]').forEach(i => i.value = fmtLocal(new Date())); }
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === b.dataset.t));
+  if (b.dataset.t !== 't-res' && b.dataset.t !== 't-rep') ponerAhora();
+  if (b.dataset.t === 't-rep') (HIST === 'ten' ? generarTendencias() : generarReporte());
+  window.scrollTo(0, 0);
+});
+
+/* ================== Datos y sincronización ================== */
+async function cargar() {
+  const p = periodoActual();
+  const desde = new Date(p.ini); desde.setHours(desde.getHours() - 48);
+  try {
+    const [j, c] = await Promise.all([api('listar', { desde: fmtLocal(desde), hasta: fmtLocal(p.fin) }), api('config')]);
+    DATOS = j.datos; CFG = c.config; jset('datos', DATOS); jset('cfg', CFG);
+    $('#h-pac').textContent = CFG.paciente || 'Paciente';
+  } catch (e) {
+    if (/PIN|Usuario/.test(e.message)) return salir();
+  }
+  render();
+}
+function registros(t, incluirAnulados = false) {
+  const pend = QUEUE.filter(q => q.tabla === t).map(q => Object.assign({ _pend: true, anulado: 'No' }, q.rec));
+  const ids = new Set(pend.map(r => r.id));
+  return (DATOS[t] || []).filter(r => !ids.has(r.id)).concat(pend)
+    .filter(r => incluirAnulados || r.anulado !== 'Sí')
+    .sort((a, b) => a.fecha_hora < b.fecha_hora ? -1 : a.fecha_hora > b.fecha_hora ? 1 : 0);
+}
+const nuevoId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+function encolar(tabla, rec) {
+  rec.id = nuevoId(); rec.enfermera = SES.usuario;
+  QUEUE.push({ tabla, rec }); jset('queue', QUEUE);
+  render(); flush();
+}
+async function flush(manual) {
+  if (flushing) return; if (!QUEUE.length) { if (manual) cargar(); return; }
+  flushing = true; estadoSync('⏳ Enviando…', true);
+  try {
+    const grupos = {};
+    QUEUE.forEach(q => (grupos[q.tabla] = grupos[q.tabla] || []).push(q.rec));
+    for (const t in grupos) {
+      const j = await api('agregar', { tabla: t, registros: grupos[t] });
+      const ok = new Set(j.guardados);
+      grupos[t].filter(r => ok.has(r.id)).forEach(r => { DATOS[t] = DATOS[t] || []; DATOS[t].push(Object.assign({ anulado: 'No' }, r)); });
+      QUEUE = QUEUE.filter(q => !(q.tabla === t && ok.has(q.rec.id)));
+      jset('queue', QUEUE); jset('datos', DATOS);
+    }
+  } catch (e) { if (manual) alert('No se pudo enviar: ' + e.message + '\nLos registros quedan guardados en el teléfono.'); }
+  flushing = false; render();
+}
+function estadoSync(txt, pend) { const b = $('#h-sync'); b.textContent = txt; b.classList.toggle('pend', !!pend); }
+window.addEventListener('online', () => flush());
+const esConsulta = () => /^consulta/i.test(SES?.rol || '');
+// Actualización automática cada 2 min y al volver a la app
+setInterval(() => { if (SES && document.visibilityState === 'visible' && !flushing) flush().then(cargar); }, 120000);
+document.addEventListener('visibilitychange', () => { if (SES && document.visibilityState === 'visible') flush().then(cargar); });
+setInterval(() => { if (QUEUE.length) flush(); }, 60000);
+
+/* ================== Reglas de alerta (umbrales en hoja Config) ================== */
+const num = k => { const v = parseFloat(CFG[k]); return isNaN(v) ? null : v; };
+const pam = (s, d) => Math.round((Number(s) + 2 * Number(d)) / 3);
+function alertasSignos(s) {
+  const a = [];
+  const lo = (v, k, n, u) => { const t = num(k); if (v !== '' && v != null && t != null && Number(v) < t) a.push(`${n} baja: ${v} ${u} (menor de ${t})`); };
+  const hi = (v, k, n, u) => { const t = num(k); if (v !== '' && v != null && t != null && Number(v) > t) a.push(`${n} alta: ${v} ${u} (mayor de ${t})`); };
+  lo(s.tas, 'tas_min', 'T/A sistólica', 'mmHg'); hi(s.tas, 'tas_max', 'T/A sistólica', 'mmHg'); hi(s.tad, 'tad_max', 'T/A diastólica', 'mmHg');
+  lo(s.pam, 'pam_min', 'Presión arterial media', 'mmHg');
+  lo(s.fc, 'fc_min', 'Frecuencia cardiaca', 'lpm'); hi(s.fc, 'fc_max', 'Frecuencia cardiaca', 'lpm');
+  lo(s.fr, 'fr_min', 'Frecuencia respiratoria', 'rpm'); hi(s.fr, 'fr_max', 'Frecuencia respiratoria', 'rpm');
+  lo(s.spo2, 'spo2_min', 'SpO₂', '%');
+  lo(s.temp, 'temp_min', 'Temperatura', '°C'); hi(s.temp, 'temp_max', 'Temperatura', '°C');
+  lo(s.glucemia, 'gluc_min', 'Glucemia', 'mg/dL'); hi(s.glucemia, 'gluc_max', 'Glucemia', 'mg/dL');
+  if (s.conciencia && s.conciencia !== 'Alerta') a.push('Estado de conciencia: ' + s.conciencia);
+  return a;
+}
+const enLista = (nombre, clave) => String(CFG[clave] || '').split(',').map(norm).filter(Boolean).some(x => norm(nombre).includes(x));
+const ultimoSigno = () => registros('Signos').slice(-1)[0];
+const ultimaGlucemia = () => registros('Signos').filter(s => s.glucemia !== '' && s.glucemia != null).slice(-1)[0];
+const sangreReciente = () => registros('Liquidos').some(l => l.categoria === 'Evacuación' && l.sangre && l.sangre !== 'No' && horasDesde(l.fecha_hora) <= 24);
+function alertasMed(nombre) {
+  const a = [];
+  if (enLista(nombre, 'lista_antihipertensivos')) {
+    const u = ultimoSigno(), t = num('tas_suspender_antihipertensivo');
+    if (!u) a.push('No hay presión arterial registrada. Tómala antes de dar este medicamento.');
+    else if (t != null && Number(u.tas) < t) a.push(`Última T/A ${u.tas}/${u.tad} mmHg (${fCorta(u.fecha_hora)}), sistólica menor de ${t}. Este medicamento baja la presión.`);
+    else if (horasDesde(u.fecha_hora) > 2) a.push('La última presión tiene más de 2 h. Tómala de nuevo antes de administrar.');
+  }
+  if (enLista(nombre, 'lista_antidiarreicos') && sangreReciente()) a.push('Hubo evacuación con sangre en las últimas 24 h. Los antidiarreicos pueden estar contraindicados.');
+  if (enLista(nombre, 'lista_insulinas')) {
+    const g = ultimaGlucemia(), t = num('gluc_min_insulina');
+    if (!g || horasDesde(g.fecha_hora) > 2) a.push('No hay glucemia capilar en las últimas 2 h. Mídela antes de aplicar insulina.');
+    else if (t != null && Number(g.glucemia) < t) a.push(`Última glucemia ${g.glucemia} mg/dL, menor de ${t}.`);
+  }
+  return a;
+}
+
+/* ================== Diálogo ================== */
+function abrirDlg(html) { $('#dlg-body').innerHTML = html; const d = $('#dlg'); if (!d.open) d.showModal(); }
+function cerrarDlg() { const d = $('#dlg'); if (d.open) d.close(); }
+function llamadas() {
+  const med = CFG.medico_tel ? `<a class="med" href="tel:${esc(String(CFG.medico_tel).replace(/[^\d+]/g, ''))}">📞 Médico${CFG.medico_nombre ? '<br><small>' + esc(CFG.medico_nombre) + '</small>' : ''}</a>` : `<a class="med" href="#" onclick="alert('Captura el teléfono del médico en la hoja Config');return false">📞 Médico</a>`;
+  return `<div class="calls">${med}<a class="e911" href="tel:911">🚨 911</a></div>`;
+}
+function menu() {
+  abrirDlg(`<h2 style="margin-top:0">Opciones</h2>
+    <button class="btn sec" onclick="cerrarDlg();flush(true)">Sincronizar ahora (${QUEUE.length} pendiente/s)</button>
+    <button class="btn sec" onclick="cerrarDlg();cargar()">Actualizar datos y configuración</button>
+    <button class="btn sec" onclick="salir()">Cerrar sesión (cambio de turno)</button>
+    <button class="btn sec" onclick="cerrarDlg()">Cerrar</button>`);
+}
+
+/* ================== Formularios ================== */
+const datosForm = f => Object.fromEntries(new FormData(f).entries());
+const aNum = v => (v === '' || v == null) ? '' : Number(v);
+function calcPAM() { const f = $('#f-sig'); const s = f.tas.value, d = f.tad.value; $('#pam-out').textContent = (s && d) ? `PAM: ${pam(s, d)} mmHg` : 'PAM: —'; }
+function fechaValida(fh) {
+  const d = parseLocal(fh);
+  if (d.getTime() > Date.now() + 10 * 60000) { alert('La fecha y hora no puede ser futura.'); return false; }
+  if (horasDesde(fh) > 24 && !confirm('Estás registrando algo de hace más de 24 h. ¿Es correcto?')) return false;
+  return true;
+}
+
+function guardarSignos(ev) {
+  ev.preventDefault();
+  const f = ev.target, d = datosForm(f);
+  if (!fechaValida(d.fecha_hora)) return false;
+  if (Number(d.tad) >= Number(d.tas)) { alert('La diastólica no puede ser igual o mayor que la sistólica. Revisa la toma.'); return false; }
+  const s = { fecha_hora: d.fecha_hora, tas: aNum(d.tas), tad: aNum(d.tad), fc: aNum(d.fc), fr: aNum(d.fr), temp: aNum(d.temp), spo2: aNum(d.spo2), glucemia: aNum(d.glucemia), dolor: aNum(d.dolor), conciencia: d.conciencia };
+  s.pam = pam(s.tas, s.tad);
+  const al = alertasSignos(s); s.alertas = al.join(' | ');
+  if (!al.length) { encolar('Signos', s); f.reset(); calcPAM(); ponerAhora(); aviso('Signos guardados'); return false; }
+  window._pendSig = { s, f };
+  abrirDlg(`<div class="alert"><b>⚠️ Valores de alarma</b><ul>${al.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <p>Avisa <b>de inmediato</b> al médico. Si no responde, hay sangrado abundante, dificultad para respirar o no despierta: <b>llama al 911</b>.</p>
+    ${llamadas()}
+    <label>¿Qué acción se tomó? <span class="req">*</span></label>
+    <select id="al-acc"><option value="">Selecciona…</option><option>Se avisó al médico</option><option>Se llamó al 911</option><option>Se trasladó a urgencias</option><option>Se avisó a la familia</option><option>Aún no se ha podido avisar</option></select>
+    <label>Indicaciones recibidas / observaciones</label>
+    <textarea id="al-ind" placeholder="Quién indicó qué y a qué hora"></textarea>
+    <button class="btn" onclick="confirmarSignos()">Guardar signos y acción</button>`);
+  return false;
+}
+function confirmarSignos() {
+  const acc = $('#al-acc').value; if (!acc) { alert('Indica qué acción se tomó'); return; }
+  const { s, f } = window._pendSig;
+  const ind = $('#al-ind').value.trim();
+  s.alertas += ` · Acción: ${acc}` + (ind ? ` · ${ind}` : '');
+  encolar('Signos', s);
+  encolar('Notas', { fecha_hora: fmtLocal(new Date()), tipo: 'Comunicación con médico', texto: `Alerta en signos de las ${hora(s.fecha_hora)}: ${s.alertas}` });
+  f.reset(); calcPAM(); ponerAhora(); cerrarDlg(); aviso('Signos y acción guardados');
+}
+
+const CAT = {
+  Ingreso: ['Vía oral', 'Sonda – alimentación', 'Sonda – agua', 'Solución intravenosa', 'Medicamento IV (dilución)', 'Otro ingreso'],
+  Egreso: ['Diuresis', 'Evacuación', 'Vómito', 'Sangrado', 'Drenaje', 'Otro egreso']
+};
+function setTipo(t) {
+  TIPO_LIQ = t; $('#seg-ing').classList.toggle('on', t === 'Ingreso'); $('#seg-egr').classList.toggle('on', t === 'Egreso');
+  $('#liq-cat').innerHTML = '<option value="">Selecciona…</option>' + CAT[t].map(c => `<option>${c}</option>`).join('');
+  ajustaLiq();
+}
+function ajustaLiq() {
+  const c = $('#liq-cat').value, ev = c === 'Evacuación';
+  $('#evac-box').hidden = !ev; $('#liq-bristol').required = ev; $('#liq-sangre').required = ev;
+  $('#liq-ml').required = !ev; $('#liq-req').hidden = ev;
+  const ph = { 'Vía oral': 'Agua, caldo, jugo…', 'Sonda – alimentación': 'Fórmula o dieta', 'Sonda – agua': 'Agua para lavado o hidratación', 'Solución intravenosa': 'Ej. Sol. salina 0.9 % 1000 ml para 8 h', 'Medicamento IV (dilución)': 'Medicamento y diluyente', 'Drenaje': 'Tipo y sitio del drenaje' };
+  $('#liq-desc').placeholder = ph[c] || '';
+  $('#liq-hint').textContent = c === 'Solución intravenosa' ? 'Registra lo que realmente pasó desde el último registro (no el volumen total del frasco). Ej.: cada 2 h o al terminar.'
+    : c === 'Diuresis' ? 'Registra cada vaciado del cómodo, pañal pesado o bolsa colectora, con su hora. Un registro por vaciado.'
+    : ev ? 'Si no se puede medir, deja el volumen en blanco y describe la cantidad (escasa, moderada, abundante).'
+    : '';
+  const q = TIPO_LIQ === 'Ingreso' ? [50, 100, 200, 250, 500] : [25, 50, 100, 200, 300];
+  $('#liq-quick').innerHTML = q.map(v => `<button type="button" onclick="$('#liq-ml').value=${v}">${v} ml</button>`).join('');
+}
+function guardarLiquido(ev) {
+  ev.preventDefault();
+  const f = ev.target, d = datosForm(f);
+  if (!fechaValida(d.fecha_hora)) return false;
+  const r = { fecha_hora: d.fecha_hora, tipo: TIPO_LIQ, categoria: d.categoria, descripcion: d.descripcion || '', ml: aNum(d.ml), bristol: d.bristol || '', sangre: d.sangre || '', caracteristicas: d.caracteristicas || '' };
+  encolar('Liquidos', r);
+  const tipoActual = TIPO_LIQ; f.reset(); setTipo(tipoActual); ponerAhora();
+  if (r.categoria === 'Evacuación' && r.sangre && r.sangre !== 'No') {
+    abrirDlg(`<div class="alert"><b>⚠️ Evacuación con sangre</b><br>Avisa al médico. No administres antidiarreicos (loperamida) sin su indicación.</div>${llamadas()}<button class="btn sec" onclick="cerrarDlg()">Entendido</button>`);
+  } else aviso('Registro guardado');
+  return false;
+}
+
+function guardarMed(ev) {
+  ev.preventDefault();
+  const f = ev.target, d = datosForm(f);
+  if (!fechaValida(d.fecha_hora)) return false;
+  const m = { fecha_hora: d.fecha_hora, medicamento: d.medicamento.trim(), dosis: aNum(d.dosis), unidad: d.unidad, via: d.via, indicado_por: d.indicado_por.trim(), alertas: '', autorizo: '' };
+  const al = alertasMed(m.medicamento);
+  if (!al.length) { encolar('Medicamentos', m); f.reset(); ponerAhora(); aviso('Administración registrada'); return false; }
+  window._pendMed = { m, f, al };
+  abrirDlg(`<div class="alert"><b>⚠️ Antes de administrar ${esc(m.medicamento)}</b><ul>${al.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <p>Consulta con el médico. Solo administra si él lo confirma.</p>${llamadas()}
+    <label>Médico que confirmó administrarlo</label><input id="med-aut">
+    <button class="btn" onclick="confirmarMed(true)">Sí se administró (con autorización)</button>
+    <button class="btn sec" onclick="confirmarMed(false)">No se administró · registrar</button>
+    <button class="btn sec" onclick="cerrarDlg()">Cancelar</button>`);
+  return false;
+}
+function confirmarMed(si) {
+  const { m, f, al } = window._pendMed;
+  if (si) {
+    const a = $('#med-aut').value.trim(); if (a.length < 3) { alert('Escribe el nombre del médico que lo autorizó'); return; }
+    m.alertas = al.join(' | '); m.autorizo = a; encolar('Medicamentos', m);
+  } else {
+    encolar('Notas', { fecha_hora: m.fecha_hora, tipo: 'Comunicación con médico', texto: `NO se administró ${m.medicamento} ${m.dosis} ${m.unidad} ${m.via}. Motivo: ${al.join(' | ')}` });
+  }
+  f.reset(); ponerAhora(); cerrarDlg(); aviso(si ? 'Administración registrada' : 'Se registró que no se administró');
+}
+
+function guardarNota(ev) {
+  ev.preventDefault();
+  const f = ev.target, d = datosForm(f);
+  if (!fechaValida(d.fecha_hora)) return false;
+  encolar('Notas', { fecha_hora: d.fecha_hora, tipo: d.tipo, texto: d.texto.trim() });
+  f.reset(); ponerAhora(); aviso('Nota guardada'); return false;
+}
+
+function aviso(t) {
+  const el = document.createElement('div');
+  el.textContent = '✓ ' + t;
+  el.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:99px;z-index:20;font-size:15px';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 2200);
+}
+
+async function anular(tabla, id) {
+  const motivo = prompt('Motivo de la anulación (el registro no se borra, queda marcado como anulado):');
+  if (!motivo || motivo.trim().length < 3) return;
+  const q = QUEUE.find(x => x.rec.id === id);
+  if (q) { QUEUE = QUEUE.filter(x => x !== q); jset('queue', QUEUE); render(); return; }
+  try { await api('anular', { tabla, id, motivo }); const r = DATOS[tabla].find(x => x.id === id); if (r) { r.anulado = 'Sí'; r.motivo_anulacion = motivo; } jset('datos', DATOS); render(); }
+  catch (e) { alert('No se pudo anular (requiere conexión): ' + e.message); }
+}
+
+/* ================== Cálculos de balance ================== */
+function balance(p) {
+  const liq = registros('Liquidos').filter(r => enPeriodo(r, p));
+  const sum = (arr) => arr.reduce((a, r) => a + (Number(r.ml) || 0), 0);
+  const ing = liq.filter(r => r.tipo === 'Ingreso'), egr = liq.filter(r => r.tipo === 'Egreso');
+  const diu = sum(egr.filter(r => r.categoria === 'Diuresis'));
+  const fin = new Date(Math.min(Date.now(), p.fin.getTime()));
+  const horas = Math.max((fin - p.ini) / 3.6e6, 0);
+  const peso = num('peso_kg');
+  const evac = egr.filter(r => r.categoria === 'Evacuación');
+  return {
+    liq, ing, egr, I: sum(ing), E: sum(egr), diu, horas, peso,
+    mlkgh: (peso && horas >= 1) ? diu / peso / horas : null,
+    evac, evacSangre: evac.filter(r => r.sangre && r.sangre !== 'No').length,
+    sinMedir: egr.filter(r => r.ml === '' || r.ml == null).length
+  };
+}
+
+/* ================== Render ================== */
+function render() {
+  if (!SES) return;
+  estadoSync(QUEUE.length ? `⏳ ${QUEUE.length} sin enviar` : '✓ Sincronizado', QUEUE.length > 0);
+  const p = periodoActual(), b = balance(p);
+  const u = ultimoSigno();
+
+  // Alertas
+  const al = [];
+  if (u && horasDesde(u.fecha_hora) <= 6) alertasSignos(u).forEach(x => al.push(x + ` (${hora(u.fecha_hora)})`));
+  if (!u || horasDesde(u.fecha_hora) > 4) al.push('Sin signos vitales en las últimas 4 h');
+  const tmin = num('diuresis_min_mlkgh');
+  if (b.mlkgh != null && b.egr.some(r => r.categoria === 'Diuresis') && tmin != null && b.horas >= 6 && b.mlkgh < tmin) al.push(`Diuresis baja: ${b.mlkgh.toFixed(2)} ml/kg/h en ${b.horas.toFixed(0)} h`);
+  if (sangreReciente()) al.push('Evacuación con sangre en las últimas 24 h');
+  $('#res-alertas').innerHTML = al.length ? `<div class="alert"><b>⚠️ Atención</b><ul>${al.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+
+  // Signos
+  const vit = (k, v, unidad, malo, s) => `<div class="vit ${malo ? 'bad' : ''}"><div class="k">${k}</div><div class="v">${v ?? '—'}</div><div class="h">${unidad}${s ? ' · ' + hora(s.fecha_hora) : ''}</div></div>`;
+  const g = ultimaGlucemia();
+  const chk = (s, campo) => s ? alertasSignos({ [campo]: s[campo], ...(campo === 'tas' ? { tad: s.tad, pam: s.pam } : {}) }).length > 0 : false;
+  $('#res-vit').innerHTML = u ? [
+    vit('T/A', `${u.tas}/${u.tad}`, 'mmHg', chk(u, 'tas') || alertasSignos({ tad: u.tad }).length > 0, u),
+    vit('PAM', u.pam, 'mmHg', chk(u, 'pam'), u),
+    vit('FC', u.fc, 'lpm', chk(u, 'fc'), u),
+    vit('FR', u.fr, 'rpm', chk(u, 'fr'), u),
+    vit('SpO₂', u.spo2, '%', chk(u, 'spo2'), u),
+    vit('Temp', u.temp, '°C', chk(u, 'temp'), u),
+    vit('Glucemia', g ? g.glucemia : '—', 'mg/dL', g ? chk(g, 'glucemia') : false, g),
+    vit('Conciencia', `<span style="font-size:14px">${esc(u.conciencia || '—')}</span>`, '', u.conciencia && u.conciencia !== 'Alerta', u),
+    vit('Dolor', u.dolor === '' ? '—' : u.dolor, '/10', Number(u.dolor) >= 7, u)
+  ].join('') : '<div class="hint">Aún no hay signos registrados.</div>';
+
+  // Balance
+  const o = { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' };
+  $('#res-per').textContent = `Periodo: ${p.ini.toLocaleString('es-MX', o)} → ${p.fin.toLocaleString('es-MX', o)} (${b.horas.toFixed(1)} h transcurridas)`;
+  $('#res-ing').textContent = b.ing.length ? b.I : '—'; $('#res-egr').textContent = b.egr.length ? b.E : '—';
+  $('#res-bal').textContent = (b.ing.length || b.egr.length) ? (b.I - b.E > 0 ? '+' : '') + (b.I - b.E) : '—';
+  $('#res-diu').textContent = `Diuresis: ${b.diu} ml` + (b.mlkgh != null ? ` · ${b.mlkgh.toFixed(2)} ml/kg/h` : (b.peso ? '' : ' · (captura el peso en Config para calcular ml/kg/h)'));
+  $('#res-evac').textContent = `Evacuaciones: ${b.evac.length}` + (b.evacSangre ? ` · ${b.evacSangre} con sangre` : '') + (b.sinMedir ? ` · ${b.sinMedir} egreso(s) sin cuantificar` : '');
+  $('#res-calls').innerHTML = llamadas();
+
+  // Gráfica 72 h
+  const desde = Date.now() - 72 * 3.6e6;
+  chRes = grafica($('#ch-res'), registros('Signos').filter(s => parseLocal(s.fecha_hora) >= desde), registros('Liquidos').filter(l => parseLocal(l.fecha_hora) >= desde), chRes);
+
+  // Lista del periodo
+  const items = [];
+  registros('Signos').filter(r => enPeriodo(r, p)).forEach(r => items.push({ t: 'Signos', r, ic: '❤️', tx: `T/A ${r.tas}/${r.tad} (PAM ${r.pam}) · FC ${r.fc} · FR ${r.fr} · T ${r.temp} °C · SpO₂ ${r.spo2}%` + (r.glucemia !== '' ? ` · Gluc ${r.glucemia}` : '') }));
+  b.liq.forEach(r => items.push({ t: 'Liquidos', r, ic: r.tipo === 'Ingreso' ? '⬇️' : '⬆️', tx: `${r.categoria}${r.ml !== '' ? ' · ' + r.ml + ' ml' : ' · sin cuantificar'}${r.bristol ? ' · Bristol ' + r.bristol : ''}${r.sangre && r.sangre !== 'No' ? ' · ' + r.sangre : ''}${r.descripcion ? ' · ' + r.descripcion : ''}` }));
+  registros('Medicamentos').filter(r => enPeriodo(r, p)).forEach(r => items.push({ t: 'Medicamentos', r, ic: '💊', tx: `${r.medicamento} ${r.dosis} ${r.unidad} · ${r.via}${r.autorizo ? ' · autorizó ' + r.autorizo : ''}` }));
+  registros('Notas').filter(r => enPeriodo(r, p)).forEach(r => items.push({ t: 'Notas', r, ic: '📝', tx: `${r.tipo}: ${r.texto}` }));
+  items.sort((a, c) => a.r.fecha_hora < c.r.fecha_hora ? 1 : -1);
+  $('#res-list').innerHTML = items.length ? items.map(i => `<div class="it"><div class="ic">${i.ic}</div><div class="bd"><div>${esc(i.tx)}</div><div class="sm">${fCorta(i.r.fecha_hora)} · ${esc(i.r.enfermera)}${i.r._pend ? '<span class="pendtag">sin enviar</span>' : ''}</div></div>${esConsulta() ? '' : `<button class="x" onclick="anular('${i.t}','${esc(i.r.id)}')">anular</button>`}</div>`).join('') : '<div class="hint">Sin registros en este periodo.</div>';
+}
+
+function grafica(canvas, signos, liquidos, prev) {
+  if (prev) prev.destroy();
+  if (!window.Chart) return null;
+  const pts = {};
+  signos.forEach(s => { (pts[s.fecha_hora] = pts[s.fecha_hora] || {}).s = s; });
+  liquidos.filter(l => l.categoria === 'Diuresis' && l.ml !== '').forEach(l => { const p = (pts[l.fecha_hora] = pts[l.fecha_hora] || {}); p.d = (p.d || 0) + Number(l.ml); });
+  const k = Object.keys(pts).sort();
+  return new Chart(canvas, {
+    data: {
+      labels: k.map(fCorta),
+      datasets: [
+        { type: 'line', label: 'T/A sistólica', data: k.map(x => pts[x].s ? Number(pts[x].s.tas) : null), borderColor: '#b42318', backgroundColor: '#b42318', spanGaps: true, tension: .2, yAxisID: 'y' },
+        { type: 'line', label: 'T/A diastólica', data: k.map(x => pts[x].s ? Number(pts[x].s.tad) : null), borderColor: '#d97706', backgroundColor: '#d97706', spanGaps: true, tension: .2, yAxisID: 'y' },
+        { type: 'line', label: 'PAM', data: k.map(x => pts[x].s ? Number(pts[x].s.pam) : null), borderColor: '#6b7280', backgroundColor: '#6b7280', borderDash: [5, 4], spanGaps: true, tension: .2, yAxisID: 'y' },
+        { type: 'bar', label: 'Diuresis (ml)', data: k.map(x => pts[x].d ?? null), backgroundColor: 'rgba(29,95,168,.45)', yAxisID: 'y1' }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { font: { size: 10 }, maxRotation: 60 } },
+        y: { title: { display: true, text: 'mmHg' }, suggestedMin: 40, suggestedMax: 200 },
+        y1: { position: 'right', title: { display: true, text: 'ml' }, grid: { drawOnChartArea: false }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+/* ================== Tendencias ================== */
+let HIST = 'ten', chTen = {};
+function setHist(m) {
+  HIST = m; $('#seg-ten').classList.toggle('on', m === 'ten'); $('#seg-r24').classList.toggle('on', m === 'rep');
+  $('#hist-ten').hidden = m !== 'ten'; $('#hist-rep').hidden = m !== 'rep';
+  m === 'ten' ? generarTendencias() : generarReporte();
+}
+function rangoTen(dias, sinGenerar) {
+  const hasta = periodoActual().ini, desde = new Date(hasta); desde.setDate(desde.getDate() - (dias - 1));
+  $('#ten-desde').value = fmtLocal(desde).slice(0, 10); $('#ten-hasta').value = fmtLocal(hasta).slice(0, 10);
+  if (!sinGenerar) generarTendencias();
+}
+async function generarTendencias() {
+  const d1 = $('#ten-desde').value, d2 = $('#ten-hasta').value; if (!d1 || !d2) return;
+  if (d1 > d2) { alert('La fecha inicial es posterior a la final'); return; }
+  const ini = periodoDia(d1).ini, fin = periodoDia(d2).fin;
+  $('#ten-out').innerHTML = '<div class="card hint">Cargando…</div>';
+  let D = null;
+  try { D = (await api('listar', { desde: fmtLocal(ini), hasta: fmtLocal(fin) })).datos; } catch (e) { }
+  const guard = DATOS; if (D) DATOS = D;
+  try { pintarTendencias(d1, d2, ini, fin, !D); } finally { DATOS = guard; }
+}
+function pintarTendencias(d1, d2, ini, fin, offline) {
+  const dentro = r => { const t = parseLocal(r.fecha_hora); return t >= ini && t < fin; };
+  const S = registros('Signos').filter(dentro), L = registros('Liquidos').filter(dentro);
+  // Un renglón por periodo de 24 h
+  const dias = [];
+  for (let d = periodoDia(d1).ini; d < fin; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, d.getHours(), d.getMinutes())) {
+    const p = { ini: new Date(d), fin: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, d.getHours(), d.getMinutes()) };
+    if (p.ini > new Date()) break;
+    const b = balance(p), s = S.filter(r => enPeriodo(r, p));
+    const vals = k => s.map(r => r[k]).filter(v => v !== '' && v != null).map(Number);
+    const mm = k => { const v = vals(k); return v.length ? (Math.min(...v) === Math.max(...v) ? `${Math.min(...v)}` : `${Math.min(...v)}–${Math.max(...v)}`) : '—'; };
+    const mn = k => { const v = vals(k); return v.length ? Math.min(...v) : null; };
+    dias.push({ p, b, n: s.length, tas: mm('tas'), pamMin: mn('pam'), spo2Min: mn('spo2'), gluc: mm('glucemia'), etiqueta: `${pad(p.ini.getDate())}/${pad(p.ini.getMonth() + 1)}` });
+  }
+  const sinReg = '<span class="hint">sin registro</span>';
+  const fila = x => {
+    const al = (x.pamMin != null && num('pam_min') != null && x.pamMin < num('pam_min')) || (x.spo2Min != null && num('spo2_min') != null && x.spo2Min < num('spo2_min')) || x.b.evacSangre > 0 ||
+      (x.b.mlkgh != null && x.b.egr.some(r => r.categoria === 'Diuresis') && num('diuresis_min_mlkgh') != null && x.b.horas >= 6 && x.b.mlkgh < num('diuresis_min_mlkgh'));
+    return `<tr class="${al ? 'al' : ''}"><td>${x.etiqueta}</td><td class="n">${x.b.ing.length ? x.b.I : sinReg}</td><td class="n">${x.b.egr.length ? x.b.E : sinReg}</td>
+      <td class="n">${x.b.ing.length || x.b.egr.length ? (x.b.I - x.b.E > 0 ? '+' : '') + (x.b.I - x.b.E) : '—'}</td>
+      <td class="n">${x.b.egr.some(r => r.categoria === 'Diuresis') ? x.b.diu : sinReg}</td><td class="n">${x.b.mlkgh != null && x.b.egr.some(r => r.categoria === 'Diuresis') ? x.b.mlkgh.toFixed(2) : '—'}</td>
+      <td class="n">${x.n}</td><td class="n">${x.tas}</td><td class="n">${x.pamMin ?? '—'}</td><td class="n">${x.spo2Min ?? '—'}</td><td class="n">${x.gluc}</td>
+      <td class="n">${x.b.evac.length}${x.b.evacSangre ? ` (${x.b.evacSangre} c/sangre)` : ''}</td></tr>`;
+  };
+  $('#ten-out').innerHTML = `${offline ? '<div class="alert warn no-print">Sin conexión: se muestran solo los datos guardados en este teléfono.</div>' : ''}
+    <div class="card"><div class="rephead"><b>Tendencias · ${esc(CFG.paciente || '')}</b><br><span class="hint">${d1} a ${d2} · periodos de 24 h desde las ${esc(CFG.hora_corte || '07:00')}</span></div>
+      <h3>Presión arterial y diuresis</h3><div class="chartbox"><canvas id="ch-ten-ta"></canvas></div></div>
+    <div class="card"><h3 style="margin-top:0">Balance de líquidos por día</h3><div class="chartbox"><canvas id="ch-ten-bal"></canvas></div>
+      <div class="hint">Un día sin registros de ingesta o de diuresis aparece vacío, no en cero.</div></div>
+    <div class="card"><h3 style="margin-top:0">Glucemia capilar</h3><div class="chartbox" style="height:200px"><canvas id="ch-ten-glu"></canvas></div></div>
+    <div class="card" style="overflow-x:auto"><h3 style="margin-top:0">Resumen diario</h3>
+      <table class="rep"><tr><th>Día</th><th>Ingresos (ml)</th><th>Egresos (ml)</th><th>Balance (ml)</th><th>Diuresis (ml)</th><th>ml/kg/h</th><th>N.º tomas</th><th>TAS (mmHg)</th><th>PAM mín</th><th>SpO₂ mín (%)</th><th>Glucemia (mg/dL)</th><th>Evacuaciones</th></tr>
+      ${dias.map(fila).join('')}</table>
+      <div class="hint">Filas en rojo: PAM o SpO₂ bajo umbral, diuresis baja o evacuación con sangre ese día.${num('peso_kg') ? '' : ' Captura el peso en Config para calcular ml/kg/h.'}</div></div>`;
+  Object.values(chTen).forEach(c => c && c.destroy()); chTen = {};
+  chTen.ta = grafica($('#ch-ten-ta'), S, L, null);
+  if (!window.Chart) return;
+  const hayDato = x => x.b.ing.length || x.b.egr.length;
+  chTen.bal = new Chart($('#ch-ten-bal'), {
+    data: {
+      labels: dias.map(x => x.etiqueta),
+      datasets: [
+        { type: 'bar', label: 'Ingresos', data: dias.map(x => x.b.ing.length ? x.b.I : null), backgroundColor: 'rgba(30,125,69,.55)' },
+        { type: 'bar', label: 'Egresos', data: dias.map(x => x.b.egr.length ? x.b.E : null), backgroundColor: 'rgba(180,35,24,.45)' },
+        { type: 'bar', label: 'Diuresis', data: dias.map(x => x.b.egr.some(r => r.categoria === 'Diuresis') ? x.b.diu : null), backgroundColor: 'rgba(29,95,168,.5)' },
+        { type: 'line', label: 'Balance', data: dias.map(x => hayDato(x) ? x.b.I - x.b.E : null), borderColor: '#1f2937', backgroundColor: '#1f2937', spanGaps: false }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } }, scales: { y: { title: { display: true, text: 'ml' } } } }
+  });
+  const G = S.filter(r => r.glucemia !== '' && r.glucemia != null);
+  chTen.glu = new Chart($('#ch-ten-glu'), {
+    type: 'line',
+    data: { labels: G.map(r => fCorta(r.fecha_hora)), datasets: [{ label: 'Glucemia (mg/dL)', data: G.map(r => Number(r.glucemia)), borderColor: '#7c3aed', backgroundColor: '#7c3aed', tension: .2 }] },
+    options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { font: { size: 10 }, maxRotation: 60 } }, y: { title: { display: true, text: 'mg/dL' } } } }
+  });
+}
+
+/* ================== Reporte ================== */
+async function generarReporte() {
+  const fecha = $('#rep-fecha').value; if (!fecha) return;
+  const p = periodoDia(fecha);
+  const o = { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+  $('#rep-hint').textContent = `Del ${p.ini.toLocaleString('es-MX', o)} al ${p.fin.toLocaleString('es-MX', o)}`;
+  $('#rep-out').innerHTML = '<div class="hint">Cargando…</div>';
+  let D = null;
+  try { D = (await api('listar', { desde: fmtLocal(p.ini), hasta: fmtLocal(p.fin) })).datos; } catch (e) { /* sin conexión: usa lo local */ }
+  const guard = DATOS; if (D) DATOS = D;
+  try { pintarReporte(p, o); } finally { DATOS = guard; }
+}
+function pintarReporte(p, o) {
+  const S = registros('Signos').filter(r => enPeriodo(r, p));
+  const M = registros('Medicamentos').filter(r => enPeriodo(r, p));
+  const N = registros('Notas').filter(r => enPeriodo(r, p));
+  const anul = TABLAS.reduce((a, t) => a + registros(t, true).filter(r => r.anulado === 'Sí' && enPeriodo(r, p)).length, 0);
+  const b = balance(p);
+  const enf = [...new Set([...S, ...b.liq, ...M, ...N].map(r => r.enfermera))].filter(Boolean);
+  const sub = (arr, cats) => cats.map(c => { const x = arr.filter(r => r.categoria === c); return x.length ? `<tr><td>${c}</td><td class="n">${x.length}</td><td class="n">${x.reduce((a, r) => a + (Number(r.ml) || 0), 0)}</td></tr>` : ''; }).join('');
+  const pend = QUEUE.length ? `<div class="alert warn no-print">Hay ${QUEUE.length} registro(s) sin enviar desde este teléfono; ya se incluyen aquí.</div>` : '';
+  $('#rep-out').innerHTML = `${pend}
+  <div class="rephead">
+    <div style="font-size:17px;font-weight:700">Bitácora de Enfermería · Reporte de 24 h</div>
+    <div><b>Paciente:</b> ${esc(CFG.paciente || '')}${CFG.peso_kg ? ' · <b>Peso:</b> ' + esc(CFG.peso_kg) + ' kg' : ''}${CFG.medico_nombre ? ' · <b>Médico:</b> ' + esc(CFG.medico_nombre) : ''}</div>
+    <div><b>Periodo:</b> ${p.ini.toLocaleString('es-MX', o)} → ${p.fin.toLocaleString('es-MX', o)} · <b>Generado:</b> ${new Date().toLocaleString('es-MX', o)}</div>
+  </div>
+  <h3>1. Signos vitales</h3>
+  ${S.length ? `<table class="rep"><tr><th>Hora</th><th>T/A (mmHg)</th><th>PAM</th><th>FC (lpm)</th><th>FR (rpm)</th><th>T (°C)</th><th>SpO₂ (%)</th><th>Gluc (mg/dL)</th><th>Dolor</th><th>Conciencia</th><th>Enf.</th></tr>
+  ${S.map(r => `<tr class="${r.alertas ? 'al' : ''}"><td>${fCorta(r.fecha_hora)}</td><td>${r.tas}/${r.tad}</td><td class="n">${r.pam}</td><td class="n">${r.fc}</td><td class="n">${r.fr}</td><td class="n">${r.temp}</td><td class="n">${r.spo2}</td><td class="n">${r.glucemia}</td><td class="n">${r.dolor}</td><td>${esc(r.conciencia)}</td><td>${esc(r.enfermera)}</td></tr>`).join('')}</table>
+  <div class="hint">Filas en rojo: valores fuera de los umbrales de alerta.</div>` : '<div class="hint">Sin registros.</div>'}
+  <div class="chartbox" style="margin-top:10px"><canvas id="ch-rep"></canvas></div>
+  <h3>2. Balance de líquidos</h3>
+  <div class="row">
+    <table class="rep"><tr><th>Ingresos</th><th>N.º</th><th>ml</th></tr>${sub(b.ing, CAT.Ingreso)}<tr><td><b>Total</b></td><td></td><td class="n"><b>${b.I}</b></td></tr></table>
+    <table class="rep"><tr><th>Egresos</th><th>N.º</th><th>ml</th></tr>${sub(b.egr, CAT.Egreso)}<tr><td><b>Total</b></td><td></td><td class="n"><b>${b.E}</b></td></tr></table>
+  </div>
+  <div><b>Balance:</b> ${(b.I - b.E > 0 ? '+' : '') + (b.I - b.E)} ml · <b>Diuresis:</b> ${b.diu} ml en ${b.horas.toFixed(1)} h${b.mlkgh != null ? ` (${b.mlkgh.toFixed(2)} ml/kg/h)` : ''}${b.sinMedir ? ` · <b>${b.sinMedir}</b> egreso(s) sin cuantificar` : ''}</div>
+  ${b.liq.length ? `<table class="rep" style="margin-top:8px"><tr><th>Hora</th><th>Tipo</th><th>Concepto</th><th>ml</th><th>Bristol</th><th>Sangre</th><th>Descripción / características</th><th>Enf.</th></tr>
+  ${b.liq.map(r => `<tr class="${r.sangre && r.sangre !== 'No' ? 'al' : ''}"><td>${fCorta(r.fecha_hora)}</td><td>${r.tipo}</td><td>${esc(r.categoria)}</td><td class="n">${r.ml === '' ? 's/c' : r.ml}</td><td class="n">${r.bristol}</td><td>${esc(r.sangre)}</td><td>${esc([r.descripcion, r.caracteristicas].filter(Boolean).join(' · '))}</td><td>${esc(r.enfermera)}</td></tr>`).join('')}</table>` : ''}
+  <h3>3. Medicamentos administrados</h3>
+  ${M.length ? `<table class="rep"><tr><th>Hora</th><th>Medicamento</th><th>Dosis</th><th>Vía</th><th>Indicó</th><th>Alerta / autorizó</th><th>Enf.</th></tr>
+  ${M.map(r => `<tr><td>${fCorta(r.fecha_hora)}</td><td>${esc(r.medicamento)}</td><td>${r.dosis} ${esc(r.unidad)}</td><td>${esc(r.via)}</td><td>${esc(r.indicado_por)}</td><td>${r.alertas ? esc(r.alertas) + ' — <b>Autorizó:</b> ' + esc(r.autorizo) : ''}</td><td>${esc(r.enfermera)}</td></tr>`).join('')}</table>` : '<div class="hint">Sin registros.</div>'}
+  <h3>4. Notas</h3>
+  ${N.length ? `<table class="rep"><tr><th>Hora</th><th>Tipo</th><th>Nota</th><th>Enf.</th></tr>${N.map(r => `<tr><td>${fCorta(r.fecha_hora)}</td><td>${esc(r.tipo)}</td><td>${esc(r.texto)}</td><td>${esc(r.enfermera)}</td></tr>`).join('')}</table>` : '<div class="hint">Sin notas.</div>'}
+  ${anul ? `<div class="hint">Registros anulados en el periodo: ${anul} (se conservan en la hoja con su motivo).</div>` : ''}
+  <div class="firmas">${(enf.length ? enf : ['']).map(e => `<div>${esc(e)}<br>Nombre y firma</div>`).join('')}</div>`;
+  chRep = grafica($('#ch-rep'), S, b.liq, chRep);
+}
+
+iniciar();
+</script>
+</body>
+</html>
