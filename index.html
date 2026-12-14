@@ -171,26 +171,27 @@
       <form class="card" id="f-sig" onsubmit="return guardarSignos(event)">
         <label>Fecha y hora de la toma <span class="req">*</span></label>
         <input type="datetime-local" name="fecha_hora" required>
+        <div class="hint">Captura lo que se haya medido; los campos vacíos quedan como «no medido». Si anotas T/A, llena sistólica y diastólica.</div>
         <div class="row">
-          <div><label>T/A sistólica <span class="req">*</span></label><div class="unit"><input name="tas" type="number" inputmode="numeric" min="40" max="260" required oninput="calcPAM()"><span>mmHg</span></div></div>
-          <div><label>T/A diastólica <span class="req">*</span></label><div class="unit"><input name="tad" type="number" inputmode="numeric" min="20" max="160" required oninput="calcPAM()"><span>mmHg</span></div></div>
+          <div><label>T/A sistólica</label><div class="unit"><input name="tas" type="number" inputmode="numeric" min="40" max="260" oninput="calcPAM()"><span>mmHg</span></div></div>
+          <div><label>T/A diastólica</label><div class="unit"><input name="tad" type="number" inputmode="numeric" min="20" max="160" oninput="calcPAM()"><span>mmHg</span></div></div>
         </div>
         <div class="pam" id="pam-out">PAM: —</div>
         <div class="row">
-          <div><label>Frecuencia cardiaca <span class="req">*</span></label><div class="unit"><input name="fc" type="number" inputmode="numeric" min="20" max="220" required><span>lpm</span></div></div>
-          <div><label>Frecuencia respiratoria <span class="req">*</span></label><div class="unit"><input name="fr" type="number" inputmode="numeric" min="4" max="60" required><span>rpm</span></div></div>
+          <div><label>Frecuencia cardiaca</label><div class="unit"><input name="fc" type="number" inputmode="numeric" min="20" max="220"><span>lpm</span></div></div>
+          <div><label>Frecuencia respiratoria</label><div class="unit"><input name="fr" type="number" inputmode="numeric" min="4" max="60"><span>rpm</span></div></div>
         </div>
         <div class="row">
-          <div><label>Temperatura <span class="req">*</span></label><div class="unit"><input name="temp" type="number" inputmode="decimal" step="0.1" min="32" max="43" required><span>°C</span></div></div>
-          <div><label>SpO₂ <span class="req">*</span></label><div class="unit"><input name="spo2" type="number" inputmode="numeric" min="40" max="100" required><span>%</span></div></div>
+          <div><label>Temperatura</label><div class="unit"><input name="temp" type="number" inputmode="decimal" step="0.1" min="32" max="43"><span>°C</span></div></div>
+          <div><label>SpO₂</label><div class="unit"><input name="spo2" type="number" inputmode="numeric" min="40" max="100"><span>%</span></div></div>
         </div>
         <div class="row">
           <div><label>Glucemia capilar</label><div class="unit"><input name="glucemia" type="number" inputmode="numeric" min="20" max="600"><span>mg/dL</span></div></div>
           <div><label>Dolor (0–10)</label><input name="dolor" type="number" inputmode="numeric" min="0" max="10"></div>
         </div>
-        <label>Estado de conciencia <span class="req">*</span></label>
-        <select name="conciencia" required>
-          <option value="">Selecciona…</option>
+        <label>Estado de conciencia</label>
+        <select name="conciencia">
+          <option value="">No valorado</option>
           <option>Alerta</option><option>Responde a la voz</option><option>Responde solo al dolor</option><option>No responde</option><option>Confusa / desorientada</option>
         </select>
         <button class="btn" type="submit">Guardar signos</button>
@@ -486,12 +487,15 @@ function alertasSignos(s) {
 }
 const enLista = (nombre, clave) => String(CFG[clave] || '').split(',').map(norm).filter(Boolean).some(x => norm(nombre).includes(x));
 const ultimoSigno = () => registros('Signos').slice(-1)[0];
-const ultimaGlucemia = () => registros('Signos').filter(s => s.glucemia !== '' && s.glucemia != null).slice(-1)[0];
+const hay = v => v !== '' && v != null;
+const nz = v => hay(v) ? Number(v) : null;
+const ultimoCon = k => registros('Signos').filter(s => hay(s[k])).slice(-1)[0];
+const ultimaGlucemia = () => ultimoCon('glucemia');
 const sangreReciente = () => registros('Liquidos').some(l => l.categoria === 'Evacuación' && l.sangre && l.sangre !== 'No' && horasDesde(l.fecha_hora) <= 24);
 function alertasMed(nombre) {
   const a = [];
   if (enLista(nombre, 'lista_antihipertensivos')) {
-    const u = ultimoSigno(), t = num('tas_suspender_antihipertensivo');
+    const u = ultimoCon('tas'), t = num('tas_suspender_antihipertensivo');
     if (!u) a.push('No hay presión arterial registrada. Tómala antes de dar este medicamento.');
     else if (t != null && Number(u.tas) < t) a.push(`Última T/A ${u.tas}/${u.tad} mmHg (${fCorta(u.fecha_hora)}), sistólica menor de ${t}. Este medicamento baja la presión.`);
     else if (horasDesde(u.fecha_hora) > 2) a.push('La última presión tiene más de 2 h. Tómala de nuevo antes de administrar.');
@@ -535,9 +539,12 @@ function guardarSignos(ev) {
   ev.preventDefault();
   const f = ev.target, d = datosForm(f);
   if (!fechaValida(d.fecha_hora)) return false;
-  if (Number(d.tad) >= Number(d.tas)) { alert('La diastólica no puede ser igual o mayor que la sistólica. Revisa la toma.'); return false; }
+  const campos = ['tas', 'tad', 'fc', 'fr', 'temp', 'spo2', 'glucemia', 'dolor', 'conciencia'];
+  if (!campos.some(k => d[k] !== '' && d[k] != null)) { alert('Captura al menos un signo vital.'); return false; }
+  if ((d.tas === '') !== (d.tad === '')) { alert('Para registrar la T/A llena sistólica y diastólica.'); return false; }
+  if (d.tas !== '' && Number(d.tad) >= Number(d.tas)) { alert('La diastólica no puede ser igual o mayor que la sistólica. Revisa la toma.'); return false; }
   const s = { fecha_hora: d.fecha_hora, tas: aNum(d.tas), tad: aNum(d.tad), fc: aNum(d.fc), fr: aNum(d.fr), temp: aNum(d.temp), spo2: aNum(d.spo2), glucemia: aNum(d.glucemia), dolor: aNum(d.dolor), conciencia: d.conciencia };
-  s.pam = pam(s.tas, s.tad);
+  s.pam = (s.tas !== '' && s.tad !== '') ? pam(s.tas, s.tad) : '';
   const al = alertasSignos(s); s.alertas = al.join(' | ');
   if (!al.length) { encolar('Signos', s); f.reset(); calcPAM(); ponerAhora(); aviso('Signos guardados'); return false; }
   window._pendSig = { s, f };
@@ -683,19 +690,20 @@ function render() {
 
   // Signos
   const vit = (k, v, unidad, malo, s) => `<div class="vit ${malo ? 'bad' : ''}"><div class="k">${k}</div><div class="v">${v ?? '—'}</div><div class="h">${unidad}${s ? ' · ' + hora(s.fecha_hora) : ''}</div></div>`;
-  const g = ultimaGlucemia();
-  const chk = (s, campo) => s ? alertasSignos({ [campo]: s[campo], ...(campo === 'tas' ? { tad: s.tad, pam: s.pam } : {}) }).length > 0 : false;
+  const uT = ultimoCon('tas'), uF = ultimoCon('fc'), uR = ultimoCon('fr'), uS = ultimoCon('spo2'), uTe = ultimoCon('temp'), g = ultimoCon('glucemia'), uC = ultimoCon('conciencia'), uD = ultimoCon('dolor');
+  const mal = (r, o) => r ? alertasSignos(o).length > 0 : false;
   $('#res-vit').innerHTML = u ? [
-    vit('T/A', `${u.tas}/${u.tad}`, 'mmHg', chk(u, 'tas') || alertasSignos({ tad: u.tad }).length > 0, u),
-    vit('PAM', u.pam, 'mmHg', chk(u, 'pam'), u),
-    vit('FC', u.fc, 'lpm', chk(u, 'fc'), u),
-    vit('FR', u.fr, 'rpm', chk(u, 'fr'), u),
-    vit('SpO₂', u.spo2, '%', chk(u, 'spo2'), u),
-    vit('Temp', u.temp, '°C', chk(u, 'temp'), u),
-    vit('Glucemia', g ? g.glucemia : '—', 'mg/dL', g ? chk(g, 'glucemia') : false, g),
-    vit('Conciencia', `<span style="font-size:14px">${esc(u.conciencia || '—')}</span>`, '', u.conciencia && u.conciencia !== 'Alerta', u),
-    vit('Dolor', u.dolor === '' ? '—' : u.dolor, '/10', Number(u.dolor) >= 7, u)
+    vit('T/A', uT ? `${uT.tas}/${uT.tad}` : '—', 'mmHg', mal(uT, uT ? { tas: uT.tas, tad: uT.tad } : {}), uT),
+    vit('PAM', uT ? uT.pam : '—', 'mmHg', mal(uT, uT ? { pam: uT.pam } : {}), uT),
+    vit('FC', uF ? uF.fc : '—', 'lpm', mal(uF, uF ? { fc: uF.fc } : {}), uF),
+    vit('FR', uR ? uR.fr : '—', 'rpm', mal(uR, uR ? { fr: uR.fr } : {}), uR),
+    vit('SpO₂', uS ? uS.spo2 : '—', '%', mal(uS, uS ? { spo2: uS.spo2 } : {}), uS),
+    vit('Temp', uTe ? uTe.temp : '—', '°C', mal(uTe, uTe ? { temp: uTe.temp } : {}), uTe),
+    vit('Glucemia', g ? g.glucemia : '—', 'mg/dL', mal(g, g ? { glucemia: g.glucemia } : {}), g),
+    vit('Conciencia', `<span style="font-size:14px">${esc(uC ? uC.conciencia : '—')}</span>`, '', !!(uC && uC.conciencia !== 'Alerta'), uC),
+    vit('Dolor', uD ? uD.dolor : '—', '/10', !!(uD && Number(uD.dolor) >= 7), uD)
   ].join('') : '<div class="hint">Aún no hay signos registrados.</div>';
+  $('#res-vit').insertAdjacentHTML('beforeend', '<div class="hint" style="grid-column:1/-1">Cada recuadro muestra el último valor medido de ese parámetro y su hora.</div>');
 
   // Balance
   const o = { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' };
@@ -712,7 +720,7 @@ function render() {
 
   // Lista del periodo
   const items = [];
-  registros('Signos').filter(r => enPeriodo(r, p)).forEach(r => items.push({ t: 'Signos', r, ic: '❤️', tx: `T/A ${r.tas}/${r.tad} (PAM ${r.pam}) · FC ${r.fc} · FR ${r.fr} · T ${r.temp} °C · SpO₂ ${r.spo2}%` + (r.glucemia !== '' ? ` · Gluc ${r.glucemia}` : '') }));
+  registros('Signos').filter(r => enPeriodo(r, p)).forEach(r => items.push({ t: 'Signos', r, ic: '❤️', tx: [hay(r.tas) ? `T/A ${r.tas}/${r.tad} (PAM ${r.pam})` : '', hay(r.fc) ? `FC ${r.fc}` : '', hay(r.fr) ? `FR ${r.fr}` : '', hay(r.temp) ? `T ${r.temp} °C` : '', hay(r.spo2) ? `SpO₂ ${r.spo2}%` : '', hay(r.glucemia) ? `Gluc ${r.glucemia}` : '', hay(r.dolor) ? `Dolor ${r.dolor}/10` : '', hay(r.conciencia) ? r.conciencia : ''].filter(Boolean).join(' · ') }));
   b.liq.forEach(r => items.push({ t: 'Liquidos', r, ic: r.tipo === 'Ingreso' ? '⬇️' : '⬆️', tx: `${r.categoria}${r.ml !== '' ? ' · ' + r.ml + ' ml' : ' · sin cuantificar'}${r.bristol ? ' · Bristol ' + r.bristol : ''}${r.sangre && r.sangre !== 'No' ? ' · ' + r.sangre : ''}${r.descripcion ? ' · ' + r.descripcion : ''}` }));
   registros('Medicamentos').filter(r => enPeriodo(r, p)).forEach(r => items.push({ t: 'Medicamentos', r, ic: '💊', tx: `${r.medicamento} ${r.dosis} ${r.unidad} · ${r.via}${r.autorizo ? ' · autorizó ' + r.autorizo : ''}` }));
   registros('Notas').filter(r => enPeriodo(r, p)).forEach(r => items.push({ t: 'Notas', r, ic: '📝', tx: `${r.tipo}: ${r.texto}` }));
@@ -731,9 +739,9 @@ function grafica(canvas, signos, liquidos, prev) {
     data: {
       labels: k.map(fCorta),
       datasets: [
-        { type: 'line', label: 'T/A sistólica', data: k.map(x => pts[x].s ? Number(pts[x].s.tas) : null), borderColor: '#b42318', backgroundColor: '#b42318', spanGaps: true, tension: .2, yAxisID: 'y' },
-        { type: 'line', label: 'T/A diastólica', data: k.map(x => pts[x].s ? Number(pts[x].s.tad) : null), borderColor: '#d97706', backgroundColor: '#d97706', spanGaps: true, tension: .2, yAxisID: 'y' },
-        { type: 'line', label: 'PAM', data: k.map(x => pts[x].s ? Number(pts[x].s.pam) : null), borderColor: '#6b7280', backgroundColor: '#6b7280', borderDash: [5, 4], spanGaps: true, tension: .2, yAxisID: 'y' },
+        { type: 'line', label: 'T/A sistólica', data: k.map(x => pts[x].s ? nz(pts[x].s.tas) : null), borderColor: '#b42318', backgroundColor: '#b42318', spanGaps: true, tension: .2, yAxisID: 'y' },
+        { type: 'line', label: 'T/A diastólica', data: k.map(x => pts[x].s ? nz(pts[x].s.tad) : null), borderColor: '#d97706', backgroundColor: '#d97706', spanGaps: true, tension: .2, yAxisID: 'y' },
+        { type: 'line', label: 'PAM', data: k.map(x => pts[x].s ? nz(pts[x].s.pam) : null), borderColor: '#6b7280', backgroundColor: '#6b7280', borderDash: [5, 4], spanGaps: true, tension: .2, yAxisID: 'y' },
         { type: 'bar', label: 'Diuresis (ml)', data: k.map(x => pts[x].d ?? null), backgroundColor: 'rgba(29,95,168,.45)', yAxisID: 'y1' }
       ]
     },
@@ -859,7 +867,7 @@ function pintarReporte(p, o) {
   </div>
   <h3>1. Signos vitales</h3>
   ${S.length ? `<table class="rep"><tr><th>Hora</th><th>T/A (mmHg)</th><th>PAM</th><th>FC (lpm)</th><th>FR (rpm)</th><th>T (°C)</th><th>SpO₂ (%)</th><th>Gluc (mg/dL)</th><th>Dolor</th><th>Conciencia</th><th>Enf.</th></tr>
-  ${S.map(r => `<tr class="${r.alertas ? 'al' : ''}"><td>${fCorta(r.fecha_hora)}</td><td>${r.tas}/${r.tad}</td><td class="n">${r.pam}</td><td class="n">${r.fc}</td><td class="n">${r.fr}</td><td class="n">${r.temp}</td><td class="n">${r.spo2}</td><td class="n">${r.glucemia}</td><td class="n">${r.dolor}</td><td>${esc(r.conciencia)}</td><td>${esc(r.enfermera)}</td></tr>`).join('')}</table>
+  ${S.map(r => `<tr class="${r.alertas ? 'al' : ''}"><td>${fCorta(r.fecha_hora)}</td><td>${hay(r.tas) ? r.tas + '/' + r.tad : '—'}</td><td class="n">${r.pam}</td><td class="n">${r.fc}</td><td class="n">${r.fr}</td><td class="n">${r.temp}</td><td class="n">${r.spo2}</td><td class="n">${r.glucemia}</td><td class="n">${r.dolor}</td><td>${esc(r.conciencia)}</td><td>${esc(r.enfermera)}</td></tr>`).join('')}</table>
   <div class="hint">Filas en rojo: valores fuera de los umbrales de alerta.</div>` : '<div class="hint">Sin registros.</div>'}
   <div class="chartbox" style="margin-top:10px"><canvas id="ch-rep"></canvas></div>
   <h3>2. Balance de líquidos</h3>
