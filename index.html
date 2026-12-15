@@ -361,6 +361,13 @@ async function api(action, extra = {}) {
 /* ================== Arranque ================== */
 function vista(id) { ['v-setup', 'v-login', 'v-app'].forEach(v => $('#' + v).hidden = v !== id); }
 function iniciar() {
+  // Enlace de invitación: index.html#s=<URL /exec> guarda el servidor y limpia la barra de direcciones
+  const m = location.hash.match(/[#&]s=([^&]+)/);
+  if (m) {
+    const u = decodeURIComponent(m[1]);
+    if (/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u)) { URL_API = u; localStorage.setItem(LS('url'), u); }
+    history.replaceState(null, '', location.pathname);
+  }
   if (!URL_API) return vista('v-setup');
   if (!SES) return mostrarLogin();
   abrirApp();
@@ -520,8 +527,16 @@ function menu() {
   abrirDlg(`<h2 style="margin-top:0">Opciones</h2>
     <button class="btn sec" onclick="cerrarDlg();flush(true)">Sincronizar ahora (${QUEUE.length} pendiente/s)</button>
     <button class="btn sec" onclick="cerrarDlg();cargar()">Actualizar datos y configuración</button>
+    <button class="btn sec" onclick="copiarInvitacion()">Copiar enlace de invitación</button>
     <button class="btn sec" onclick="salir()">Cerrar sesión (cambio de turno)</button>
     <button class="btn sec" onclick="cerrarDlg()">Cerrar</button>`);
+}
+
+function copiarInvitacion() {
+  const link = location.origin + location.pathname + '#s=' + encodeURIComponent(URL_API);
+  const ok = () => alert('Enlace copiado. Envíalo solo a familiares y personal autorizado: al abrirlo, la app queda conectada y solo piden su nombre y PIN.');
+  if (navigator.clipboard) navigator.clipboard.writeText(link).then(ok, () => prompt('Copia este enlace:', link));
+  else prompt('Copia este enlace:', link);
 }
 
 /* ================== Formularios ================== */
